@@ -1,0 +1,170 @@
+# Проверка порогов, текста уведомлений и завершения алертов.
+rule_files:
+- ../prometheus/alerts.yml
+evaluation_interval: 10s
+tests:
+- interval: 10s
+  input_series:
+  - series: ml_monitor_ok{job="ml-monitor",instance="127.0.0.1:8000"}
+    values: 1 1 1 1 1 1 1 1
+  - series: ml_fairness_valid{job="ml-monitor",instance="127.0.0.1:8000"}
+    values: 1 1 1 1 1 1 1 1
+  - series: ml_feature_drift{job="ml-monitor",instance="127.0.0.1:8000",feature="age"}
+    values: 1 1 1 1 0 0 0 0
+  - series: ml_feature_psi{job="ml-monitor",instance="127.0.0.1:8000",feature="age"}
+    values: 0.611697 0.611697 0.611697 0.611697 0.01 0.01 0.01 0.01
+  - series: ml_feature_psi_threshold{job="ml-monitor",instance="127.0.0.1:8000",feature="age"}
+    values: 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25
+  - series: ml_feature_drift{job="ml-monitor",instance="127.0.0.1:8000",feature="target"}
+    values: 1 1 1 1 0 0 0 0
+  - series: ml_feature_psi{job="ml-monitor",instance="127.0.0.1:8000",feature="target"}
+    values: 0.513 0.513 0.513 0.513 0.01 0.01 0.01 0.01
+  - series: ml_feature_psi_threshold{job="ml-monitor",instance="127.0.0.1:8000",feature="target"}
+    values: 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1
+  - series: ml_feature_drift{job="ml-monitor",instance="127.0.0.1:8000",feature="prediction"}
+    values: 1 1 1 1 0 0 0 0
+  - series: ml_feature_psi{job="ml-monitor",instance="127.0.0.1:8000",feature="prediction"}
+    values: 0.2 0.2 0.2 0.2 0.01 0.01 0.01 0.01
+  - series: ml_feature_psi_threshold{job="ml-monitor",instance="127.0.0.1:8000",feature="prediction"}
+    values: 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1
+  - series: ml_feature_drift{job="ml-monitor",instance="127.0.0.1:8000",feature="duration"}
+    values: 1 1 1 1 0 0 0 0
+  - series: ml_feature_psi{job="ml-monitor",instance="127.0.0.1:8000",feature="duration"}
+    values: 0.34 0.34 0.34 0.34 0.01 0.01 0.01 0.01
+  - series: ml_f1{job="ml-monitor",instance="127.0.0.1:8000"}
+    values: 0.61 0.61 0.61 0.61 0.849 0.849 0.849 0.849
+  - series: ml_f1_threshold{job="ml-monitor",instance="127.0.0.1:8000"}
+    values: 0.73 0.73 0.73 0.73 0.73 0.73 0.73 0.73
+  - series: ml_reference_f1{job="ml-monitor",instance="127.0.0.1:8000"}
+    values: 0.83 0.83 0.83 0.83 0.83 0.83 0.83 0.83
+  - series: ml_serving_flip_rate{job="ml-monitor",instance="127.0.0.1:8000"}
+    values: 0.6 0.6 0.6 0.6 0 0 0 0
+  - series: ml_parity{job="ml-monitor",instance="127.0.0.1:8000"}
+    values: 0.4 0.4 0.4 0.4 0.95 0.95 0.95 0.95
+  - series: ml_fairness_threshold{job="ml-monitor",instance="127.0.0.1:8000"}
+    values: 0.8 0.8 0.8 0.8 0.8 0.8 0.8 0.8
+  - series: ml_di{job="ml-monitor",instance="127.0.0.1:8000"}
+    values: 0.4 0.4 0.4 0.4 1.05 1.05 1.05 1.05
+  alert_rule_test:
+  - eval_time: 10s
+    alertname: DataDrift
+    exp_alerts: []
+  - eval_time: 10s
+    alertname: PredictionDrift
+    exp_alerts: []
+  - eval_time: 10s
+    alertname: ModelF1Low
+    exp_alerts: []
+  - eval_time: 10s
+    alertname: ServingMismatch
+    exp_alerts: []
+  - eval_time: 10s
+    alertname: FairnessViolation
+    exp_alerts: []
+  - eval_time: 30s
+    alertname: DataDrift
+    exp_alerts:
+    - exp_labels:
+        job: ml-monitor
+        instance: 127.0.0.1:8000
+        feature: age
+        severity: warning
+      exp_annotations:
+        summary: Обнаружен дрифт данных/целевой переменной
+        description: |-
+          Столбец: age
+          Метод: PSI
+          Значение PSI: 0.611697
+          Порог PSI: 0.250000
+    - exp_labels:
+        job: ml-monitor
+        instance: 127.0.0.1:8000
+        feature: target
+        severity: warning
+      exp_annotations:
+        summary: Обнаружен дрифт данных/целевой переменной
+        description: |-
+          Столбец: target
+          Метод: PSI
+          Значение PSI: 0.513000
+          Порог PSI: 0.100000
+    - exp_labels:
+        job: ml-monitor
+        instance: 127.0.0.1:8000
+        feature: duration
+        severity: warning
+      exp_annotations:
+        summary: Обнаружен дрифт данных/целевой переменной
+        description: |-
+          Столбец: duration
+          Метод: PSI
+          Значение PSI: 0.340000
+          Порог PSI: недоступно
+  - eval_time: 30s
+    alertname: PredictionDrift
+    exp_alerts:
+    - exp_labels:
+        job: ml-monitor
+        instance: 127.0.0.1:8000
+        feature: prediction
+        severity: warning
+      exp_annotations:
+        summary: Изменилось распределение прогнозов
+        description: |-
+          Столбец: prediction
+          Метод: PSI
+          Значение PSI: 0.200000
+          Порог PSI: 0.100000
+  - eval_time: 30s
+    alertname: ModelF1Low
+    exp_alerts:
+    - exp_labels:
+        job: ml-monitor
+        instance: 127.0.0.1:8000
+        severity: critical
+      exp_annotations:
+        summary: F1 упала ниже допустимого значения
+        description: |-
+          F1: 0.610000
+          Порог F1: 0.730000
+          Эталонная F1: 0.830000
+  - eval_time: 30s
+    alertname: ServingMismatch
+    exp_alerts:
+    - exp_labels:
+        job: ml-monitor
+        instance: 127.0.0.1:8000
+        severity: warning
+      exp_annotations:
+        summary: 'CreditPulse: выдача расходится с теневым прогнозом'
+        description: |-
+          Доля измененных решений: 0.600000
+          Порог доли: 0.10
+  - eval_time: 30s
+    alertname: FairnessViolation
+    exp_alerts:
+    - exp_labels:
+        job: ml-monitor
+        instance: 127.0.0.1:8000
+        severity: critical
+      exp_annotations:
+        summary: Нарушение критерия равенства прогнозов по полу
+        description: |-
+          Симметричное отношение долей положительных прогнозов: 0.400000
+          Минимальное отношение: 0.800000
+          DI female/male: 0.400000
+  - eval_time: 60s
+    alertname: DataDrift
+    exp_alerts: []
+  - eval_time: 60s
+    alertname: PredictionDrift
+    exp_alerts: []
+  - eval_time: 60s
+    alertname: ModelF1Low
+    exp_alerts: []
+  - eval_time: 60s
+    alertname: ServingMismatch
+    exp_alerts: []
+  - eval_time: 60s
+    alertname: FairnessViolation
+    exp_alerts: []

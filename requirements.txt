@@ -1,0 +1,14 @@
+# Зависимости Python 3.10, 3.11 и 3.12 x64
+# Серверные компоненты устанавливает модуль scripts.install_project. curl.exe должен быть доступен в PATH.
+numpy==1.26.4
+pandas==2.2.3
+scipy==1.13.1
+scikit-learn==1.5.2
+catboost==1.2.8
+evidently==0.6.7
+fastapi==0.115.12
+uvicorn==0.34.2
+prometheus-client==0.22.1
+python-dotenv==1.1.0
+pytest==8.3.5
+httpx==0.28.1

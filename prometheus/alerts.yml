@@ -1,0 +1,75 @@
+groups:
+  - name: credit-monitoring
+    rules:
+      - alert: DataDrift
+        expr: (ml_feature_drift{feature!="prediction"} == 1) and on(job,instance) (ml_monitor_ok == 1)
+        for: 20s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Обнаружен дрифт данных/целевой переменной'
+          description: |-
+            Столбец: {{ $labels.feature }}
+            Метод: PSI
+            Значение PSI: {{ with query (printf "ml_feature_psi{job=%q,instance=%q,feature=%q}" $labels.job $labels.instance $labels.feature) }}{{ . | first | value | printf "%.6f" }}{{ else }}недоступно{{ end }}
+            Порог PSI: {{ with query (printf "ml_feature_psi_threshold{job=%q,instance=%q,feature=%q}" $labels.job $labels.instance $labels.feature) }}{{ . | first | value | printf "%.6f" }}{{ else }}недоступно{{ end }}
+      - alert: PredictionDrift
+        expr: (ml_feature_drift{feature="prediction"} == 1) and on(job,instance) (ml_monitor_ok == 1)
+        for: 20s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Изменилось распределение прогнозов'
+          description: |-
+            Столбец: {{ $labels.feature }}
+            Метод: PSI
+            Значение PSI: {{ with query (printf "ml_feature_psi{job=%q,instance=%q,feature=%q}" $labels.job $labels.instance $labels.feature) }}{{ . | first | value | printf "%.6f" }}{{ else }}недоступно{{ end }}
+            Порог PSI: {{ with query (printf "ml_feature_psi_threshold{job=%q,instance=%q,feature=%q}" $labels.job $labels.instance $labels.feature) }}{{ . | first | value | printf "%.6f" }}{{ else }}недоступно{{ end }}
+      - alert: ModelF1Low
+        expr: (ml_f1 < ml_f1_threshold) and on(job,instance) (ml_monitor_ok == 1)
+        for: 20s
+        labels:
+          severity: critical
+        annotations:
+          summary: 'F1 упала ниже допустимого значения'
+          description: |-
+            F1: {{ printf "%.6f" $value }}
+            Порог F1: {{ with query (printf "ml_f1_threshold{job=%q,instance=%q}" $labels.job $labels.instance) }}{{ . | first | value | printf "%.6f" }}{{ else }}недоступно{{ end }}
+            Эталонная F1: {{ with query (printf "ml_reference_f1{job=%q,instance=%q}" $labels.job $labels.instance) }}{{ . | first | value | printf "%.6f" }}{{ else }}недоступно{{ end }}
+      - alert: ServingMismatch
+        expr: (ml_serving_flip_rate > 0.10) and on(job,instance) (ml_monitor_ok == 1)
+        for: 20s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'CreditPulse: выдача расходится с теневым прогнозом'
+          description: |-
+            Доля измененных решений: {{ printf "%.6f" $value }}
+            Порог доли: 0.10
+      - alert: FairnessViolation
+        expr: (ml_parity < ml_fairness_threshold) and on(job,instance) (ml_fairness_valid == 1) and on(job,instance) (ml_monitor_ok == 1)
+        for: 20s
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Нарушение критерия равенства прогнозов по полу'
+          description: |-
+            Симметричное отношение долей положительных прогнозов: {{ printf "%.6f" $value }}
+            Минимальное отношение: {{ with query (printf "ml_fairness_threshold{job=%q,instance=%q}" $labels.job $labels.instance) }}{{ . | first | value | printf "%.6f" }}{{ else }}недоступно{{ end }}
+            DI female/male: {{ with query (printf "ml_di{job=%q,instance=%q}" $labels.job $labels.instance) }}{{ . | first | value | printf "%.6f" }}{{ else }}недоступно{{ end }}
+      - alert: FairnessUnavailable
+        expr: (ml_fairness_valid == 0) and on(job,instance) (ml_monitor_ok == 1)
+        for: 20s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Недостаточно данных для оценки предвзятости'
+          description: 'Малая группа или обе доли положительных прогнозов равны нулю.'
+      - alert: MonitorUnavailable
+        expr: (up{job="ml-monitor"} == 0) or (ml_monitor_ok == 0) or ((time() - ml_last_success_timestamp) > ml_stale_after_seconds)
+        for: 60s
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Мониторинг недоступен или метрики устарели'
+          description: 'Проверьте сервис, доступность данных и журналы.'
